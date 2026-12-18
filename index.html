@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixly</title>
+<meta name="claude:search" content="Pixly is a V2Ray-style VPN client interface prototype. You connect with one big liquid orb, pick servers by ping, and import vless, vmess, trojan or ss links. Dark teal pixel look with a galaxy background and liquid glass panels. It also has a settings page with automatic subscription updates and a link to the Pixell_CH Telegram channel.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Vazirmatn:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#020809;--teal:#14a3a0;--teal2:#2fe0d2;--deep:#0b4f55;--ink:#d8fffb;--mute:#7fb5b3;--glass:rgba(20,163,160,.09);--line:rgba(47,224,210,.22);--bad:#ff6b8a;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root:not([data-theme="light"]){--bg:#020809}
+:root[data-theme="dark"]{--bg:#020809}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Vazirmatn",system-ui,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{min-height:100vh;overflow-x:hidden}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+main{position:relative;z-index:1;max-width:460px;margin:0 auto;padding:18px 16px 40px}
+.px{font-family:"Silkscreen","Courier New",monospace,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji"}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.logo{font-size:26px;letter-spacing:2px;color:var(--teal2);text-shadow:0 0 18px rgba(47,224,210,.5),2px 2px 0 var(--deep)}
+.status{font-size:12px;color:var(--mute)}
+.glass{background:linear-gradient(145deg,rgba(47,224,210,.12),rgba(20,163,160,.04));border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 40px rgba(0,0,0,.45)}
+.stage{display:flex;flex-direction:column;align-items:center;padding:26px 0 8px}
+.orbwrap{position:relative;width:210px;height:210px}
+.orb{position:absolute;inset:0;border:0;padding:0;cursor:pointer;background:radial-gradient(circle at 32% 28%,#8ffff4 0,var(--teal2) 18%,var(--teal) 48%,var(--deep) 100%);border-radius:58% 42% 55% 45%/48% 56% 44% 52%;animation:morph 7s ease-in-out infinite;box-shadow:0 0 60px rgba(47,224,210,.35),inset 0 -14px 30px rgba(0,0,0,.45),inset 0 10px 24px rgba(255,255,255,.25);transition:filter .5s,transform .2s;overflow:hidden}
+.orb::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(2,8,9,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(2,8,9,.35) 1px,transparent 1px);background-size:14px 14px;mix-blend-mode:multiply}
+.orb:active{transform:scale(.95)}
+.orb:focus-visible{outline:3px solid var(--teal2);outline-offset:6px}
+.off .orb{filter:grayscale(.85) brightness(.5);animation-duration:14s;box-shadow:none}
+.busy .orb{animation-duration:1.6s}
+.lbl{position:absolute;inset:0;display:grid;place-items:center;z-index:2;pointer-events:none;font-size:20px;color:#021314;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.off .lbl{color:var(--ink);text-shadow:none}
+@keyframes morph{0%,100%{border-radius:58% 42% 55% 45%/48% 56% 44% 52%}33%{border-radius:44% 56% 40% 60%/60% 42% 58% 40%}66%{border-radius:52% 48% 62% 38%/42% 60% 40% 58%}}
+.timer{margin-top:16px;font-size:30px;letter-spacing:3px}
+.sub{color:var(--mute);font-size:13px;margin-top:2px;min-height:20px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 12px}
+.stat{padding:12px 14px}
+.stat small{color:var(--mute);font-size:12px;display:block}
+.stat b{font-size:19px}
+.chart{padding:10px 12px;margin-bottom:12px}
+canvas#gr{width:100%;height:84px;display:block}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:18px 4px 8px}
+.sec h2{margin:0;font-size:14px;font-weight:700}
+button.mini{background:var(--glass);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+button.mini:focus-visible,.srv:focus-visible,textarea:focus-visible{outline:2px solid var(--teal2)}
+.srv{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;border-radius:18px}
+.srv.sel{border-color:var(--teal2);box-shadow:0 0 0 1px var(--teal2),0 0 28px rgba(47,224,210,.25)}
+.pix{width:30px;height:30px;flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.pix i{background:var(--teal2);opacity:.9}
+.pix i:nth-child(odd){opacity:.35}
+.pix.em{grid-template-columns:1fr;place-items:center;font-size:25px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.nm{flex:1;min-width:0}
+.nm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm small{color:var(--mute);font-size:12px}
+.ms{font-size:13px;white-space:nowrap}
+.good{color:var(--teal2)}.mid{color:#ffd166}.slow{color:var(--bad)}
+.add{display:none;padding:12px;margin-bottom:10px}
+.add.open{display:block}
+textarea{width:100%;height:92px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;color:var(--ink);padding:10px;font:12px/1.4 ui-monospace,monospace;resize:vertical}
+.row{display:flex;gap:8px;margin-top:8px;align-items:center}
+.msg{font-size:12px;color:var(--mute);flex:1}
+nav{display:flex;gap:6px;padding:6px;margin-top:18px}
+nav button{flex:1;border:0;background:transparent;color:var(--mute);padding:10px;border-radius:16px;font:inherit;font-size:13px;cursor:pointer}
+nav button.on{background:rgba(47,224,210,.16);color:var(--ink)}
+.set{padding:6px 14px}
+.set label{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.set label:last-child{border:0}
+.set input{accent-color:var(--teal2);width:20px;height:20px}
+.set select{background:rgba(0,0,0,.4);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px}
+.hide{display:none}
+.note{color:var(--mute);font-size:11px;text-align:center;margin-top:22px;line-height:1.6}
+.set .num{width:92px;height:auto;background:rgba(0,0,0,.4);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px;font:inherit;text-align:center}
+.subbox{padding:14px;margin-bottom:12px}
+.subbox input[type=url]{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;color:var(--ink);padding:11px;font:12px ui-monospace,monospace}
+.subbox input:focus-visible,.subbox select:focus-visible{outline:2px solid var(--teal2)}
+.subbox label{display:flex;justify-content:space-between;align-items:center;padding-top:12px;font-size:14px}
+.subbox select{background:rgba(0,0,0,.4);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px}
+.subbox input[type=checkbox]{accent-color:var(--teal2);width:20px;height:20px}
+.chan{display:flex;align-items:center;gap:12px;padding:14px;margin-top:18px;color:var(--ink);text-decoration:none}
+.chan:focus-visible{outline:2px solid var(--teal2)}
+@media (prefers-reduced-motion:reduce){.orb{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<main>
+<header><div class="logo px">PIXLY</div><div class="status" id="top">Not connected</div></header>
+
+<section id="home">
+  <div class="stage off" id="stage">
+    <div class="orbwrap"><button class="orb" id="orb" aria-label="Connect or disconnect"></button><div class="lbl px" id="lbl">TAP</div></div>
+    <div class="timer px" id="tm">00:00:00</div>
+    <div class="sub" id="sub">Pick a server and tap the orb</div>
+  </div>
+  <div class="stats">
+    <div class="glass stat"><small>Download</small><b class="px" id="dn">0.0</b> <small style="display:inline">Mbps</small></div>
+    <div class="glass stat"><small>Upload</small><b class="px" id="up">0.0</b> <small style="display:inline">Mbps</small></div>
+  </div>
+  <div class="glass chart"><canvas id="gr"></canvas></div>
+
+  <div class="sec"><h2>Servers</h2><div><button class="mini" id="pg">Test ping</button> <button class="mini" id="ad">+ Import</button></div></div>
+  <div class="glass add" id="addbox">
+    <textarea id="lnk" placeholder="Paste vless:// vmess:// trojan:// ss:// links, one per line" dir="ltr"></textarea>
+    <div class="row"><span class="msg" id="msg"></span><button class="mini" id="imp">Add servers</button></div>
+  </div>
+  <div id="list"></div>
+</section>
+
+<section id="settings" class="hide">
+  <div class="sec"><h2>Subscription</h2></div>
+  <div class="glass subbox">
+    <input type="url" id="suburl" placeholder="https://your-panel.com/sub/xxxx" dir="ltr" aria-label="Subscription link">
+    <label>Auto update<input type="checkbox" id="subauto" checked></label>
+    <label>Update every<select id="subev"><option value="1">1 hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label>
+    <div class="row"><span class="msg" id="submsg"></span><button class="mini" id="subnow">Update now</button></div>
+    <div class="msg" id="sublast" style="margin-top:6px"></div>
+  </div>
+  <div class="sec"><h2>Settings</h2></div>
+  <div class="glass set">
+    <label>Routing mode<select id="rt"><option>Global</option><option>Bypass local</option><option>Bypass Iran</option></select></label>
+    <label>Core<select><option>Xray</option><option>sing-box</option></select></label>
+    <label>Fragment packets<input type="checkbox" checked></label>
+    <label>Multiplex (mux)<input type="checkbox"></label>
+    <label>Kill switch<input type="checkbox" checked></label>
+    <label>Auto-select fastest<input type="checkbox" checked></label>
+    <label>Remote DNS<select><option>1.1.1.1</option><option>8.8.8.8</option><option>9.9.9.9</option></select></label>
+    <label>SOCKS port<input class="num" type="number" value="10808" min="1024" max="65535"></label>
+    <label>HTTP port<input class="num" type="number" value="10809" min="1024" max="65535"></label>
+    <label>MTU<select><option>1500</option><option>1420</option><option>1280</option></select></label>
+    <label>Allow insecure TLS<input type="checkbox"></label>
+    <label>Per-app proxy<input type="checkbox"></label>
+    <label>Start on boot<input type="checkbox"></label>
+  </div>
+</section>
+
+<nav class="glass" role="tablist"><button class="on" data-t="home">Home</button><button data-t="settings">Settings</button></nav>
+<a class="glass chan" href="https://t.me/Pixell_CH" target="_blank" rel="noopener"><span class="pix"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="nm"><b class="px">Pixell_CH</b><small>Telegram channel · news and updates</small></span></a>
+<p class="note">This is the Pixly interface prototype. Connection, speed and ping are simulated here.<br>Real tunnelling needs the Xray or sing-box core inside a native app.</p>
+</main>
+
+<script>
+(function(){
+/* galaxy */
+var c=document.getElementById('sky'),x=c.getContext('2d'),W,H,stars=[],blobs=[];
+function rs(){W=c.width=innerWidth;H=c.height=innerHeight;stars=[];for(var i=0;i<130;i++)stars.push({x:Math.random()*W,y:Math.random()*H,z:Math.random()*1+.2,s:Math.random()<.5?2:3});blobs=[{x:.2,y:.25,r:.45,p:0},{x:.85,y:.7,r:.5,p:2},{x:.5,y:.95,r:.4,p:4}]}
+rs();addEventListener('resize',rs);
+var t0=0;
+function sky(t){t0=t/1000;x.fillStyle='#020809';x.fillRect(0,0,W,H);
+blobs.forEach(function(b){var px=(b.x+Math.sin(t0*.12+b.p)*.08)*W,py=(b.y+Math.cos(t0*.1+b.p)*.06)*H,r=b.r*Math.max(W,H);var g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'rgba(20,163,160,.28)');g.addColorStop(.5,'rgba(11,79,85,.12)');g.addColorStop(1,'rgba(2,8,9,0)');x.fillStyle=g;x.fillRect(0,0,W,H)});
+stars.forEach(function(s){s.y+=s.z*.12;if(s.y>H){s.y=0;s.x=Math.random()*W}var a=.35+.5*Math.abs(Math.sin(t0*s.z+s.x));x.fillStyle='rgba(143,255,244,'+a+')';x.fillRect(Math.round(s.x),Math.round(s.y),s.s,s.s)});
+requestAnimationFrame(sky)}
+requestAnimationFrame(sky);
+
+/* servers */
+var servers=[
+{n:'Germany · Frankfurt',p:'vless',h:'de1.pixly.example',ms:null},
+{n:'Netherlands · Amsterdam',p:'vmess',h:'nl1.pixly.example',ms:null},
+{n:'Turkey · Istanbul',p:'trojan',h:'tr1.pixly.example',ms:null},
+{n:'Finland · Helsinki',p:'vless',h:'fi1.pixly.example',ms:null}
+];
+var sel=0,on=false,busy=false,secs=0,tick=null,hist=[];
+var $=function(i){return document.getElementById(i)};
+function msCls(m){return m==null?'':m<120?'good':m<250?'mid':'slow'}
+function render(){var l=$('list');l.innerHTML='';servers.forEach(function(s,i){var b=document.createElement('button');b.className='glass srv'+(i===sel?' sel':'');
+var pix='';for(var k=0;k<9;k++)pix+='<i></i>';var em=(s.n.match(/^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)/u)||[''])[0];
+b.innerHTML='<span class="pix'+(em?' em':'')+'">'+(em?'':pix)+'</span><span class="nm"><b></b><small></small></span><span class="ms px '+msCls(s.ms)+'">'+(s.ms==null?'--':s.ms+' ms')+'</span>';
+b.querySelector('b').textContent=em?(s.n.slice(em.length).trim()||s.n):s.n;if(em)b.querySelector('.pix').textContent=em;b.querySelector('small').textContent=s.p+' · '+s.h;
+b.onclick=function(){if(on)return;sel=i;render();$('sub').textContent=s.n};l.appendChild(b)})}
+function ping(){servers.forEach(function(s){s.ms=Math.round(40+Math.random()*260)});var best=0;servers.forEach(function(s,i){if(s.ms<servers[best].ms)best=i});if(!on)sel=best;render()}
+function b64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new TextDecoder().decode(a)}
+function parse(line){line=line.trim();var m=line.match(/^(vless|vmess|trojan|ss):\/\/(.+)$/i);if(!m)return null;var p=m[1].toLowerCase(),r=m[2],name='',host='';
+try{if(p==='vmess'){var j=JSON.parse(b64(r));name=j.ps||'';host=j.add||''}else{var hi=r.indexOf('#');if(hi>-1){name=decodeURIComponent(r.slice(hi+1));r=r.slice(0,hi)}var at=r.indexOf('@');var hp=(at>-1?r.slice(at+1):r).split(/[?\/]/)[0];host=hp.replace(/:\d+$/,'')}}catch(e){return null}
+if(!host&&!name)return null;return{n:name||host,p:p,h:host||'unknown',ms:null}}
+$('imp').onclick=function(){var ls=$('lnk').value.split(/\n/),ok=0,bad=0;ls.forEach(function(l){if(!l.trim())return;var s=parse(l);if(s){servers.push(s);ok++}else bad++});$('msg').textContent=ok?ok+' added'+(bad?', '+bad+' not valid':''):(bad?'No valid links found':'Paste at least one link');if(ok){$('lnk').value='';render()}};
+$('ad').onclick=function(){$('addbox').classList.toggle('open')};
+$('pg').onclick=function(){servers.forEach(function(s){s.ms=null});render();setTimeout(ping,500)};
+
+/* connect */
+function fmt(n){return[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(function(v){return String(v).padStart(2,'0')}).join(':')}
+$('orb').onclick=function(){if(busy)return;busy=true;var st=$('stage');st.classList.add('busy');$('lbl').textContent='...';
+setTimeout(function(){busy=false;st.classList.remove('busy');on=!on;
+if(on){st.classList.remove('off');$('lbl').textContent='ON';$('top').textContent='Connected';$('sub').textContent=servers[sel].n;secs=0;tick=setInterval(function(){secs++;$('tm').textContent=fmt(secs);speed()},1000);if(servers[sel].ms==null)servers[sel].ms=Math.round(50+Math.random()*80);render()}
+else{st.classList.add('off');$('lbl').textContent='TAP';$('top').textContent='Not connected';$('sub').textContent='Pick a server and tap the orb';clearInterval(tick);$('tm').textContent='00:00:00';$('dn').textContent='0.0';$('up').textContent='0.0';hist=[];draw()}
+},on?500:1100)};
+function speed(){var d=40+Math.random()*60,u=8+Math.random()*20;hist.push([d,u]);if(hist.length>40)hist.shift();$('dn').textContent=d.toFixed(1);$('up').textContent=u.toFixed(1);draw()}
+var g=$('gr'),gx=g.getContext('2d');
+function draw(){var w=g.width=g.clientWidth*devicePixelRatio,h=g.height=84*devicePixelRatio;gx.clearRect(0,0,w,h);
+gx.strokeStyle='rgba(47,224,210,.12)';gx.lineWidth=1;for(var i=1;i<4;i++){gx.beginPath();gx.moveTo(0,h*i/4);gx.lineTo(w,h*i/4);gx.stroke()}
+if(hist.length<2)return;
+[0,1].forEach(function(k){var mx=k?40:110;gx.beginPath();hist.forEach(function(v,i){var px=i/39*w,py=h-(v[k]/mx)*h*.9-4;i?gx.lineTo(px,py):gx.moveTo(px,py)});gx.strokeStyle=k?'rgba(143,255,244,.55)':'#2fe0d2';gx.lineWidth=2*devicePixelRatio;gx.stroke();
+if(!k){gx.lineTo(hist.length-1>0?(hist.length-1)/39*w:0,h);gx.lineTo(0,h);gx.fillStyle='rgba(47,224,210,.12)';gx.fill()}})}
+addEventListener('resize',draw);
+
+/* tabs */
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(o){o.classList.toggle('on',o===b)});$('home').classList.toggle('hide',b.dataset.t!=='home');$('settings').classList.toggle('hide',b.dataset.t!=='settings')}});
+
+/* storage, settings, subscription */
+var store={get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+var ss=store.get('pixly.servers',null);if(ss&&ss.length){ss.forEach(function(s){s.ms=null});servers=ss;sel=0}
+function saveS(){store.set('pixly.servers',servers.map(function(s){return{n:s.n,p:s.p,h:s.h,sub:s.sub,ms:null}}))}
+var _imp=$('imp').onclick;$('imp').onclick=function(){_imp();saveS()};
+var saved=store.get('pixly.set',{});
+document.querySelectorAll('.set input,.set select').forEach(function(el,i){var v=saved[i];if(v!=null){if(el.type==='checkbox')el.checked=v;else el.value=v}el.onchange=function(){saved[i]=el.type==='checkbox'?el.checked:el.value;store.set('pixly.set',saved)}});
+var sub=store.get('pixly.sub',{url:'',every:6,auto:true,last:0}),subTimer=null;
+function showSub(){$('suburl').value=sub.url;$('subev').value=String(sub.every);$('subauto').checked=sub.auto;$('sublast').textContent='Last update: '+(sub.last?new Date(sub.last).toLocaleString():'never')}
+function decodeSub(t){t=t.trim();if(!/:\/\//.test(t)){try{t=b64(t)}catch(e){}}return t.split(/\r?\n/)}
+function updateSub(){if(!sub.url){$('submsg').textContent='Add a subscription link first';return}
+$('submsg').textContent='Updating...';
+fetch(sub.url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.text()}).then(function(t){var list=decodeSub(t).map(parse).filter(Boolean);if(!list.length)throw new Error('empty');var cur=servers[sel];list.forEach(function(s){s.sub=1});servers=servers.filter(function(s){return !s.sub}).concat(list);var k=servers.findIndex(function(s){return cur&&s.h===cur.h&&s.n===cur.n});sel=k<0?0:k;sub.last=Date.now();store.set('pixly.sub',sub);saveS();showSub();$('submsg').textContent=list.length+' servers updated';render();ping()}).catch(function(){$('submsg').textContent='Update failed. Check the link and your connection.'})}
+function schedule(){clearInterval(subTimer);if(sub.auto&&sub.url)subTimer=setInterval(updateSub,sub.every*3600000)}
+function saveSub(){store.set('pixly.sub',sub);schedule()}
+$('suburl').onchange=function(){sub.url=this.value.trim();saveSub()};
+$('subev').onchange=function(){sub.every=+this.value;saveSub()};
+$('subauto').onchange=function(){sub.auto=this.checked;saveSub()};
+$('subnow').onclick=function(){sub.url=$('suburl').value.trim();saveSub();updateSub()};
+showSub();schedule();
+if(sub.auto&&sub.url&&Date.now()-sub.last>sub.every*3600000)updateSub();
+
+render();draw();setTimeout(ping,400);
+})();
+</script>
+</body>
+</html>

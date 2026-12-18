@@ -1,0 +1,7 @@
+{
+  "appId": "app.pixly.client",
+  "appName": "Pixly",
+  "webDir": "www",
+  "backgroundColor": "#020809",
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
