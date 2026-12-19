@@ -186,4 +186,295 @@ for dens in FG:
     pixel_p(FG[dens]).save(d + '/ic_launcher_foreground.png')
     pixel_p(LG[dens], bg=(2, 6, 10, 255), scale=0.09).save(d + '/ic_launcher.png')
     pixel_p(LG[dens], bg=(2, 6, 10, 255), circle=True, scale=0.085).save(d + '/ic_launcher_round.png')
+
+# ---------- Design B: planet hero on the home screen ----------
+with open(K + '/ui/mobile/main/component/PixlyPlanetHero.kt', 'w', encoding='utf-8') as f:
+    f.write(r'''package com.v2ray.ang.ui.mobile.main.component
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.v2ray.ang.dto.entities.ServersCache
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** Pixly home hero: a rotating pixel planet with server satellites orbiting it. */
+@Composable
+fun PixlyPlanetHero(
+    servers: List<ServersCache>,
+    selectedGuid: String?,
+    isRunning: Boolean,
+    statusText: String,
+    onToggle: () -> Unit,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val transition = rememberInfiniteTransition(label = "pixlyPlanet")
+    val rot = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(26000, easing = LinearEasing)),
+        label = "rot"
+    )
+    val orbit = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(32000, easing = LinearEasing)),
+        label = "orbit"
+    )
+    val glow by animateFloatAsState(if (isRunning) 0.65f else 0f, tween(600), label = "glow")
+    val dim by animateFloatAsState(if (isRunning) 1f else 0.62f, tween(600), label = "dim")
+
+    var seconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(isRunning) {
+        seconds = 0
+        if (isRunning) {
+            while (true) {
+                delay(1000)
+                seconds++
+            }
+        }
+    }
+
+    val selected = servers.firstOrNull { it.guid == selectedGuid }
+    val sats = servers.take(4)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(250.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val density = LocalDensity.current.density
+            val rx = constraints.maxWidth.toFloat() / 2f - 30f * density
+            val ry = 40f * density
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawOval(
+                    color = primary.copy(alpha = 0.35f),
+                    topLeft = Offset(size.width / 2f - rx, size.height / 2f - ry),
+                    size = Size(rx * 2f, ry * 2f),
+                    style = Stroke(width = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 12f)))
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(190.dp)
+                    .drawBehind {
+                        if (glow > 0f) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(primary.copy(alpha = glow), Color.Transparent),
+                                    radius = size.width * 0.8f
+                                ),
+                                radius = size.width * 0.8f
+                            )
+                        }
+                    }
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .graphicsLayer { alpha = dim }
+                        .clickable(onClick = onToggle)
+                ) {
+                    val n = 26
+                    val cs = size.width / n
+                    val r0 = rot.value
+                    for (i in 0 until n) {
+                        for (j in 0 until n) {
+                            val u = (i + 0.5f) / n * 2f - 1f
+                            val v = (j + 0.5f) / n * 2f - 1f
+                            val rr = u * u + v * v
+                            if (rr > 1f) continue
+                            val z = sqrt(1f - rr)
+                            val lon = atan2(u, z) + r0
+                            val lat = asin(v)
+                            val land = sin(lon * 3f + lat * 2f) + sin(lon * 5f - lat * 3f) * 0.5f + cos(lat * 4f + lon * 2f) * 0.3f > 0.35f
+                            val l = ((-u * 0.5f - v * 0.5f + z * 0.7f) * 0.9f + 0.25f).coerceIn(0f, 1f)
+                            val cr = if (land) 120 else 20
+                            val cg = if (land) 190 else 60
+                            val cb = if (land) 255 else 150
+                            drawRect(
+                                color = Color(
+                                    (cr * l + 8f).toInt().coerceIn(0, 255),
+                                    (cg * l + 14f).toInt().coerceIn(0, 255),
+                                    (cb * l + 30f).toInt().coerceIn(0, 255)
+                                ),
+                                topLeft = Offset(i * cs + 1f, j * cs + 1f),
+                                size = Size(cs - 1f, cs - 1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            sats.forEachIndexed { k, s ->
+                key(s.guid) {
+                    PixlySatellite(
+                        label = satelliteLabel(s.profile.remarks),
+                        selected = s.guid == selectedGuid,
+                        orbit = orbit,
+                        phase = k * (2f * PI.toFloat()) / sats.size,
+                        rx = rx,
+                        ry = ry,
+                        onClick = { onSelect(s.guid) }
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = formatClock(seconds),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 28.sp,
+            letterSpacing = 3.sp,
+            color = primary
+        )
+        Text(
+            text = selected?.profile?.remarks ?: statusText,
+            fontSize = 16.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+        )
+        val ping = selected?.testDelayMillis ?: 0L
+        Text(
+            text = if (ping > 0L) "$statusText  ·  $ping ms" else statusText,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Button(
+            onClick = onToggle,
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                contentColor = if (isRunning) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
+            ),
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
+        ) {
+            Text(text = if (isRunning) "DISCONNECT" else "CONNECT", letterSpacing = 2.sp)
+        }
+    }
+}
+
+@Composable
+private fun PixlySatellite(
+    label: String,
+    selected: Boolean,
+    orbit: State<Float>,
+    phase: Float,
+    rx: Float,
+    ry: Float,
+    onClick: () -> Unit,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .offset {
+                val a = orbit.value + phase
+                IntOffset((cos(a) * rx).roundToInt(), (sin(a) * ry).roundToInt())
+            }
+            .graphicsLayer {
+                val d = sin(orbit.value + phase)
+                val sc = 0.85f + 0.25f * d
+                scaleX = sc
+                scaleY = sc
+                alpha = 0.55f + 0.45f * ((d + 1f) / 2f)
+            }
+            .clip(CircleShape)
+            .background(Color(0xCC050B14))
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) primary else primary.copy(alpha = 0.4f),
+                shape = CircleShape
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = label, fontSize = 22.sp)
+    }
+}
+
+private fun satelliteLabel(remarks: String): String {
+    val s = remarks.trim()
+    if (s.isEmpty()) return "•"
+    val cp = s.codePointAt(0)
+    if (cp in 0x1F1E6..0x1F1FF && s.length >= 4) return s.substring(0, 4)
+    if (cp > 0x2000) return String(Character.toChars(cp))
+    return s.substring(0, 1).uppercase()
+}
+
+private fun formatClock(total: Int): String {
+    val h = total / 3600
+    val m = (total / 60) % 60
+    val s = total % 60
+    return "%02d:%02d:%02d".format(h, m, s)
+}
+''')
+MS = K + '/ui/mobile/main/component/MainScreen.kt'
+sub(MS, '    val latestGroups by rememberUpdatedState(groups)', '    val latestGroups by rememberUpdatedState(groups)\n    val heroServers by mainViewModel.serversForGroup(uiState.selectedGroupId).collectAsStateWithLifecycle()')
+sub(MS, '                        if (groups.size > 1) {\n                            GroupTabBar(', '                        PixlyPlanetHero(\n                            servers = heroServers,\n                            selectedGuid = selectedGuid,\n                            isRunning = isRunning,\n                            statusText = displayText,\n                            onToggle = { onAction(MainAction.ToggleService) },\n                            onSelect = { guid -> onAction(MainAction.SelectServer(guid)) }\n                        )\n                        if (groups.size > 1) {\n                            GroupTabBar(')
 print('Pixly patch applied')
